@@ -196,3 +196,65 @@ Se usó la IA para sustituir el icono por defecto de Create React App por el log
 
 ---
 
+### IA-06 - Revisión de fallos en la carpeta `routes` de la API
+
+| Campo              | Valor                                                                                   |
+|--------------------|-----------------------------------------------------------------------------------------|
+| Fecha              | 2026-11-27                                                                              |
+| Autor              | Jesús David De Amorim Arciniegas                                                        |
+| Herramienta        | Claude Code                                                         		               |
+| Ficheros afectados | `API/app/routes/routes.py`, `API/app/routes/health.py`, `API/app/routes/__init__.py`    |
+| Decisión           | Aceptado 				                                                                     |
+
+#### Motivo
+
+Antes de la entrega se quería comprobar si los endpoints de la API respondían adecuadamente a entradas no previstas. Se usó la IA como revisor externo para localizar y listar los casos sin tratar en los ficheros de la carpeta `routes.
+
+#### Prompts
+
+1. 
+   Localiza fallos no contemplados y no solucionados en el repositorio de routes (routes.py, health.py e __init__.py)
+
+#### Salida obtenida
+
+La IA leyó los tres ficheros y lanzó peticiones de prueba contra la API con el cliente de pruebas de Flask. Informó de estos fallos:
+
+**`routes.py`**
+
+| # | Fallo | Prueba que lo muestra |
+|---|-------|-----------------------|
+| 1 | Un id desconocido llega al algoritmo y provoca un `KeyError` y un 500 en HTML | `"destination": "marte"`, `"origin": "Talleres"` |
+| 2 | Si la petición es una lista o un texto, se genera un error con el `data.get()` | Cuerpo `[1]` o `"hola"`: `AttributeError`, 500 |
+| 3 | Un mismo mensaje ("Faltan los parámetros") para JSON mal formado, falta de cabecera, tipo incorrecto o parámetro ausente.| Varias peticiones distintas dan el mismo 400 |
+| 4 | No se limpia la entrada: un texto de solo espacios pasa la validación | `"origin": "   "`: 500 |
+| 5 | Origen igual a destino no se rechaza y devuelve un 200 con distancia 0 | `talleres → talleres` |
+| 6 | El resultado de `find_route` se devuelve sin comprobar si es `None` (sin camino) |
+| 7 | La ruta no acepta la barra final | `POST /api/route/`: 404 en HTML |
+| 8 | El comentario de la línea 18 dice que el grafo "se construye" ahí, pero en ese punto solo se lee de `current_app.config` |
+
+**`health.py`**
+
+| # | Fallo |
+|---|-------|-----------------------|
+| 9 | Devuelve `{"status": "ok"}` sin comprobar que el grafo del metro esté cargado, así que no garantiza que la API pueda calcular rutas |
+
+**`__init__.py`**
+
+| # | Fallo | Prueba que lo muestra |
+|---|-------|-----------------------|
+| 10 | `register_blueprints` solo registra los blueprints y no añade manejadores de error, así que los 404, 405 y 500 salen en HTML aunque el cliente espera JSON | `GET /api/route`: 405 en HTML |
+| 11 | El prefijo `/api` se repite en cada registro, en lugar de definirse una sola vez |
+
+La IA propuso además añadir en `register_blueprints` un manejador de errores que devuelva JSON.
+
+#### Qué se aceptó y qué se descartó
+
+- **Aceptado:** todas las señalizaciones a pesar de ser solventadas a nivel de frontend, se decidió solventar estos fallos para garantizar respuestas coherentes por parte del servidor y se solventaron añadiendo mas comprobaciones para abarcar los posibles fallos, acompañados con sus respectivos mensajes de error
+
+#### Revisión y validación
+
+- Se reprodujeron manualmente los casos de peticiones de las tabla de "Prueba que lo muestra" y se confirmaron los errores indicados.
+- Se repitieron las mismas peticiones y todas devuelven JSON con el código esperado (400/404) en lugar de 500
+- Se comprobó nuevamente que el cliente sigue calculando rutas válidas tras los cambios integrados
+
+---
