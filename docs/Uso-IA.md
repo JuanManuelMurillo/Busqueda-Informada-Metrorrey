@@ -258,3 +258,82 @@ La IA propuso además añadir en `register_blueprints` un manejador de errores q
 - Se comprobó nuevamente que el cliente sigue calculando rutas válidas tras los cambios integrados
 
 ---
+
+### IA-07 - Propiedad matemática para comprobar la consistencia de la heurística
+
+| Campo              | Valor                                  |
+|--------------------|----------------------------------------|
+| Fecha              | 2026-11-28                             |
+| Autor              | Jesús David De Amorim Arciniegas       |
+| Herramienta        | Gemini                                 |
+| Ficheros afectados | `API/tests/test_algorithm.py`          |
+| Decisión           | Aceptado                               |
+
+#### Motivo
+
+Al escribir los tests del algoritmo se quería comprobar, además de que la heuristica no sobreestima el coste real (admisibilidad), que la estimación varía de forma coherente al pasar de un nodo a sus vecinos. Se usó la IA para identificar qué propiedad matemática permite expresar y medir esa condición.
+
+#### Prompts
+
+1. 
+   Propiedad matemática que me permita medir la coherencia en la variación de una estimación de distancia
+
+#### Salida obtenida
+
+La IA propuso cinco propiedades:
+
+1. Continuidad de Lipschitz
+2. Razón de Variación Total
+3. Desigualdad triangular
+4. Suavidad de segundo orden
+5. Varianza de Allan
+
+#### Qué se aceptó y qué se descartó
+
+- **Aceptado: desigualdad triangular.** Aplicada a la heurística, es exactamente la condición de consistencia de A*: para cada arista (n, n') se cumple h(n) ≤ c(n, n') + h(n'). Es decir, la estimación desde n no puede superar el coste de dar un paso hasta n' más la estimación desde n'. Se eligió porque:
+  - Se puede comprobar de forma local, arista por arista, con los datos del grafo.
+  - Tiene consecuencias directas sobre A*: junto con h(destino) = 0 implica que la heurística es admisible, y garantiza que cuando un nodo se expande ya tiene su coste mínimo, por lo que la lista cerrada no tiene que reabrirse.
+- **Descartado: Resto de opciones.** Al analizar las posibilidades, por las razones antes mencionadas se decidió optar por la desigualdad triangular.
+
+#### Revisión y validación
+
+- Se contrastó la propiedad con la definición de heurística consistente.
+- Se implementó en `test_heuristic_consistent`, que la comprueba en todas las aristas del grafo para cada estación destino posible, con un margen de 1e-6 por redondeo.
+
+---
+
+### IA-08 - Instrucciones de ejecución de los tests y dependencia de pytest
+
+| Campo              | Valor                                  |
+|--------------------|----------------------------------------|
+| Fecha              | 2026-11-30                             |
+| Autor              | Jesús David De Amorim Arciniegas       |
+| Herramienta        | Claude                                 |
+| Ficheros afectados | `README.md`, `API/requirements.txt`    |
+| Decisión           | Aceptado                               |
+
+#### Motivo
+
+Tras añadir los tests en `API/tests/`, era necesario incluir pytest entre las dependencias del proyecto y documentar en el README cómo ejecutarlos, para así comprobar el algoritmo y la API. Se usó la IA para saber cómo declarar la dependencia y cómo explicarlo para posteriormente integrarlo en el README.
+
+#### Prompts
+
+1. 
+   Indica las instrucciones necesarias para poder ejecutar los tests del proyecto y agregarlo en el README.md
+
+#### Salida obtenida
+
+| Cambio | Contenido |
+|--------|-----------|
+| `requirements.txt` | Recomendación de añadir `pytest>=8,<10`, e instrucciones para instalarlo en un entorno virtual ya creado con `pip install -r requirements.txt`. |
+| `README.md` | Sección **Tests**: ubicación de los tests, tabla con lo que comprueba cada archivo (`test_algorithm.py`, `test_routes.py` y `conftest.py`), comandos de ejecución para macOS / Linux y Windows, resultado esperado (`31 passed`). |
+
+#### Qué se aceptó y qué se descartó
+
+- **Aceptado:** la línea de `requirements.txt` y la sección del README, sin modificaciones.
+
+#### Revisión y validación
+
+- Se instaló pytest con `pip install -r requirements.txt` en el entorno virtual existente y se comprobó que solo se añadía la nueva dependencia.
+- Se siguieron los comandos de la sección del README desde la carpeta `API`, con el resultado `31 passed`.
+- Se comprobó que la tabla de la sección coincide con los tests realmente incluidos en `API/tests/`.
