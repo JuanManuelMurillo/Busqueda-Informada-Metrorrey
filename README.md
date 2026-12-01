@@ -127,6 +127,34 @@ El navegador se abre en **http://localhost:3000**. Para detener cada parte, puls
 - Abre http://localhost:3000, elige una estación de origen y otra de destino y pulsa **Calcular ruta**.
 - La API también se puede probar directamente: http://localhost:8080/api/health debe responder `{"status":"ok"}`.
 
+## Tests
+
+Los tests están en `API/tests/` y se ejecutan con **pytest**, que se instala junto con el resto de dependencias (`requirements.txt`). No hace falta arrancar la API: los tests usan el cliente de pruebas de Flask.
+
+| Archivo                   | Qué comprueba |
+|---------------------------|---------------|
+| `tests/test_algorithm.py` | A* obtiene el mismo coste que una búsqueda de Dijkstra en los 1406 pares origen–destino, cada ruta es válida tramo a tramo y la heurística h(n) es admisible y consistente. |
+| `tests/test_routes.py`    | El endpoint `/api/health`, rutas válidas y todos los errores de `/api/route`: cuerpo no JSON (415), parámetros inválidos, estaciones no registradas u origen igual a destino (400), ruta inexistente (404), método no permitido (405) y endpoint inexistente (404). |
+| `tests/conftest.py`       | Fixtures compartidas: la aplicación, el cliente de pruebas y el grafo del metro. |
+
+Desde la carpeta raíz del proyecto:
+
+**macOS / Linux**
+
+```bash
+cd API
+.venv/bin/python -m pytest -v
+```
+
+**Windows**
+
+```bat
+cd API
+.venv\Scripts\python -m pytest -v
+```
+
+La ejecución termina con `31 passed`. La opción `-v` muestra el resultado de cada test por separado; sin ella se muestra solo el resumen.
+
 ## API
 
 | Método | Ruta          | Body                                               | Respuesta                                         |
