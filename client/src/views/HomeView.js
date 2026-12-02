@@ -5,6 +5,7 @@ import { MetroMap } from '../shared/components/MetroMap';
 import { Button } from '../shared/components/Button';
 import { RouteStations } from '../shared/components/RouteStations';
 import { RouteCost } from '../shared/components/RouteCost';
+import { TransferPenaltyInput } from '../shared/components/TransferPenaltyInput';
 import { STATION_OPTIONS, STATIONS } from '../shared/data/stations';
 import { LINES } from '../shared/data/lines';
 import { useRouteViewModel } from '../viewmodels/useRouteViewModel';
@@ -13,9 +14,14 @@ import './styles/HomeView.css';
 
 const LINE_LIST = Object.values(LINES);
 
+// Límites de la penalización por transbordo (minutos), los mismos que acepta la API
+const MIN_PENALTY = 0;
+const MAX_PENALTY = 30;
+
 export function HomeView() {
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
+  const [transferPenalty, setTransferPenalty] = useState('0');
   const { routeStations, distanceKm, isLoading, error, calculate, reset } = useRouteViewModel();
 
   // Desechar la ruta al cambiar el origen o destino
@@ -28,14 +34,27 @@ export function HomeView() {
     reset();
   };
 
+  const handlePenaltyChange = (value) => {
+    setTransferPenalty(value);
+    reset();
+  };
+
   // Vaciar origen, destino y la ruta calculada
   const handleReset = () => {
     setOrigin('');
     setDestination('');
+    setTransferPenalty('0');
     reset();
   };
 
-  const canCalculate = Boolean(origin && destination);
+  // La penalización es válida si es un número dentro de los límites
+  const penaltyMinutes = Number(transferPenalty);
+  const isPenaltyValid = transferPenalty.trim() !== ''
+    && Number.isFinite(penaltyMinutes)
+    && penaltyMinutes >= MIN_PENALTY
+    && penaltyMinutes <= MAX_PENALTY;
+
+  const canCalculate = Boolean(origin && destination) && isPenaltyValid;
   const canReset = Boolean(origin || destination);
 
   // Evitar que se elija la misma estación en ambos input
@@ -73,11 +92,17 @@ export function HomeView() {
             onChange={handleDestinationChange}
             required
           />
-
+          <TransferPenaltyInput
+            value={transferPenalty}
+            onChange={handlePenaltyChange}
+            min={MIN_PENALTY}
+            max={MAX_PENALTY}
+            disabled={isLoading}
+          />
           <div className="home__actions">
             <Button
               className="home__calculate"
-              onClick={() => calculate(origin, destination)}
+              onClick={() => calculate(origin, destination, penaltyMinutes)}
               disabled={!canCalculate}
               isLoading={isLoading}
               loadingText="Calculando…"
