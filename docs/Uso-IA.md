@@ -196,3 +196,185 @@ Se usó la IA para sustituir el icono por defecto de Create React App por el log
 
 ---
 
+### IA-06 - Revisión de fallos en la carpeta `routes` de la API
+
+| Campo              | Valor                                                                                   |
+|--------------------|-----------------------------------------------------------------------------------------|
+| Fecha              | 2026-11-27                                                                              |
+| Autor              | Jesús David De Amorim Arciniegas                                                        |
+| Herramienta        | Claude Code                                                         		               |
+| Ficheros afectados | `API/app/routes/routes.py`, `API/app/routes/health.py`, `API/app/routes/__init__.py`    |
+| Decisión           | Aceptado 				                                                                     |
+
+#### Motivo
+
+Antes de la entrega se quería comprobar si los endpoints de la API respondían adecuadamente a entradas no previstas. Se usó la IA como revisor externo para localizar y listar los casos sin tratar en los ficheros de la carpeta `routes.
+
+#### Prompts
+
+1. 
+   Localiza fallos no contemplados y no solucionados en el repositorio de routes (routes.py, health.py e __init__.py)
+
+#### Salida obtenida
+
+La IA leyó los tres ficheros y lanzó peticiones de prueba contra la API con el cliente de pruebas de Flask. Informó de estos fallos:
+
+**`routes.py`**
+
+| # | Fallo | Prueba que lo muestra |
+|---|-------|-----------------------|
+| 1 | Un id desconocido llega al algoritmo y provoca un `KeyError` y un 500 en HTML | `"destination": "marte"`, `"origin": "Talleres"` |
+| 2 | Si la petición es una lista o un texto, se genera un error con el `data.get()` | Cuerpo `[1]` o `"hola"`: `AttributeError`, 500 |
+| 3 | Un mismo mensaje ("Faltan los parámetros") para JSON mal formado, falta de cabecera, tipo incorrecto o parámetro ausente.| Varias peticiones distintas dan el mismo 400 |
+| 4 | No se limpia la entrada: un texto de solo espacios pasa la validación | `"origin": "   "`: 500 |
+| 5 | Origen igual a destino no se rechaza y devuelve un 200 con distancia 0 | `talleres → talleres` |
+| 6 | El resultado de `find_route` se devuelve sin comprobar si es `None` (sin camino) |
+| 7 | La ruta no acepta la barra final | `POST /api/route/`: 404 en HTML |
+| 8 | El comentario de la línea 18 dice que el grafo "se construye" ahí, pero en ese punto solo se lee de `current_app.config` |
+
+**`health.py`**
+
+| # | Fallo |
+|---|-------|-----------------------|
+| 9 | Devuelve `{"status": "ok"}` sin comprobar que el grafo del metro esté cargado, así que no garantiza que la API pueda calcular rutas |
+
+**`__init__.py`**
+
+| # | Fallo | Prueba que lo muestra |
+|---|-------|-----------------------|
+| 10 | `register_blueprints` solo registra los blueprints y no añade manejadores de error, así que los 404, 405 y 500 salen en HTML aunque el cliente espera JSON | `GET /api/route`: 405 en HTML |
+| 11 | El prefijo `/api` se repite en cada registro, en lugar de definirse una sola vez |
+
+La IA propuso además añadir en `register_blueprints` un manejador de errores que devuelva JSON.
+
+#### Qué se aceptó y qué se descartó
+
+- **Aceptado:** todas las señalizaciones a pesar de ser solventadas a nivel de frontend, se decidió solventar estos fallos para garantizar respuestas coherentes por parte del servidor y se solventaron añadiendo mas comprobaciones para abarcar los posibles fallos, acompañados con sus respectivos mensajes de error
+
+#### Revisión y validación
+
+- Se reprodujeron manualmente los casos de peticiones de las tabla de "Prueba que lo muestra" y se confirmaron los errores indicados.
+- Se repitieron las mismas peticiones y todas devuelven JSON con el código esperado (400/404) en lugar de 500
+- Se comprobó nuevamente que el cliente sigue calculando rutas válidas tras los cambios integrados
+
+---
+
+### IA-07 - Propiedad matemática para comprobar la consistencia de la heurística
+
+| Campo              | Valor                                  |
+|--------------------|----------------------------------------|
+| Fecha              | 2026-11-28                             |
+| Autor              | Jesús David De Amorim Arciniegas       |
+| Herramienta        | Gemini                                 |
+| Ficheros afectados | `API/tests/test_algorithm.py`          |
+| Decisión           | Aceptado                               |
+
+#### Motivo
+
+Al escribir los tests del algoritmo se quería comprobar, además de que la heuristica no sobreestima el coste real (admisibilidad), que la estimación varía de forma coherente al pasar de un nodo a sus vecinos. Se usó la IA para identificar qué propiedad matemática permite expresar y medir esa condición.
+
+#### Prompts
+
+1. 
+   Propiedad matemática que me permita medir la coherencia en la variación de una estimación de distancia
+
+#### Salida obtenida
+
+La IA propuso cinco propiedades:
+
+1. Continuidad de Lipschitz
+2. Razón de Variación Total
+3. Desigualdad triangular
+4. Suavidad de segundo orden
+5. Varianza de Allan
+
+#### Qué se aceptó y qué se descartó
+
+- **Aceptado: desigualdad triangular.** Aplicada a la heurística, es exactamente la condición de consistencia de A*: para cada arista (n, n') se cumple h(n) ≤ c(n, n') + h(n'). Es decir, la estimación desde n no puede superar el coste de dar un paso hasta n' más la estimación desde n'. Se eligió porque:
+  - Se puede comprobar de forma local, arista por arista, con los datos del grafo.
+  - Tiene consecuencias directas sobre A*: junto con h(destino) = 0 implica que la heurística es admisible, y garantiza que cuando un nodo se expande ya tiene su coste mínimo, por lo que la lista cerrada no tiene que reabrirse.
+- **Descartado: Resto de opciones.** Al analizar las posibilidades, por las razones antes mencionadas se decidió optar por la desigualdad triangular.
+
+#### Revisión y validación
+
+- Se contrastó la propiedad con la definición de heurística consistente.
+- Se implementó en `test_heuristic_consistent`, que la comprueba en todas las aristas del grafo para cada estación destino posible, con un margen de 1e-6 por redondeo.
+
+---
+
+### IA-08 - Instrucciones de ejecución de los tests y dependencia de pytest
+
+| Campo              | Valor                                  |
+|--------------------|----------------------------------------|
+| Fecha              | 2026-11-30                             |
+| Autor              | Jesús David De Amorim Arciniegas       |
+| Herramienta        | Claude                                 |
+| Ficheros afectados | `README.md`, `API/requirements.txt`    |
+| Decisión           | Aceptado                               |
+
+#### Motivo
+
+Tras añadir los tests en `API/tests/`, era necesario incluir pytest entre las dependencias del proyecto y documentar en el README cómo ejecutarlos, para así comprobar el algoritmo y la API. Se usó la IA para saber cómo declarar la dependencia y cómo explicarlo para posteriormente integrarlo en el README.
+
+#### Prompts
+
+1. 
+   Indica las instrucciones necesarias para poder ejecutar los tests del proyecto y agregarlo en el README.md
+
+#### Salida obtenida
+
+| Cambio | Contenido |
+|--------|-----------|
+| `requirements.txt` | Recomendación de añadir `pytest>=8,<10`, e instrucciones para instalarlo en un entorno virtual ya creado con `pip install -r requirements.txt`. |
+| `README.md` | Sección **Tests**: ubicación de los tests, tabla con lo que comprueba cada archivo (`test_algorithm.py`, `test_routes.py` y `conftest.py`), comandos de ejecución para macOS / Linux y Windows, resultado esperado (`31 passed`). |
+
+#### Qué se aceptó y qué se descartó
+
+- **Aceptado:** la línea de `requirements.txt` y la sección del README, sin modificaciones.
+
+#### Revisión y validación
+
+- Se instaló pytest con `pip install -r requirements.txt` en el entorno virtual existente y se comprobó que solo se añadía la nueva dependencia.
+- Se siguieron los comandos de la sección del README desde la carpeta `API`, con el resultado `31 passed`.
+- Se comprobó que la tabla de la sección coincide con los tests realmente incluidos en `API/tests/`.
+
+---
+
+### IA-09 - Estilo del componente deslizable de transbordos
+
+| Campo              | Valor                                  |
+|--------------------|----------------------------------------|
+| Fecha              | 2026-12-02                             |
+| Autor              | Juan Manuel Murillo López              |
+| Herramienta        | Claude Code                            |
+| Ficheros afectados | `TransferPenaltyInput.css`             |
+| Decisión           | Modificado                             |
+
+#### Motivo
+
+Se utilizó la IA para añadir reglas de estilos al componente TransferPenaltyInput y mejorarlo estéticamente.
+
+#### Prompts
+
+
+1. 
+   Generate a css for the slidable input in TransferPenaltyInput.jsx, use the global application tokens.
+   The input should look as a progress bar, filling with the user input.
+   Add labels at the bottom, with a thin line connecting with the progress bar.
+   The input must have labels from 0 to 30, each 5 steps.
+
+
+#### Salida obtenida
+
+Nuevas reglas de estilo en `TransferPenaltyInput.css`.
+
+
+#### Qué se aceptó y qué se descartó
+
+- **Aceptado:** las reglas de css.
+
+#### Revisión y validación
+
+- Se revisó manualmente la estética y funcionamiento del componente con las nuevas reglas de estilo, que cumple con la estética y responsividad esperada.
+
+---
