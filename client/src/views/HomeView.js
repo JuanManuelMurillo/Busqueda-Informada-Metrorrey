@@ -21,7 +21,7 @@ const MAX_PENALTY = 30;
 export function HomeView() {
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
-  const [transferPenalty, setTransferPenalty] = useState('0');
+  const [transferPenalty, setTransferPenalty] = useState(MIN_PENALTY);
   const { routeStations, distanceKm, isLoading, error, calculate, reset } = useRouteViewModel();
 
   // Desechar la ruta al cambiar el origen o destino
@@ -43,18 +43,11 @@ export function HomeView() {
   const handleReset = () => {
     setOrigin('');
     setDestination('');
-    setTransferPenalty('0');
+    setTransferPenalty(MIN_PENALTY);
     reset();
   };
 
-  // La penalización es válida si es un número dentro de los límites
-  const penaltyMinutes = Number(transferPenalty);
-  const isPenaltyValid = transferPenalty.trim() !== ''
-    && Number.isFinite(penaltyMinutes)
-    && penaltyMinutes >= MIN_PENALTY
-    && penaltyMinutes <= MAX_PENALTY;
-
-  const canCalculate = Boolean(origin && destination) && isPenaltyValid;
+  const canCalculate = Boolean(origin && destination);
   const canReset = Boolean(origin || destination);
 
   // Evitar que se elija la misma estación en ambos input
@@ -102,7 +95,7 @@ export function HomeView() {
           <div className="home__actions">
             <Button
               className="home__calculate"
-              onClick={() => calculate(origin, destination, penaltyMinutes)}
+              onClick={() => calculate(origin, destination, transferPenalty)}
               disabled={!canCalculate}
               isLoading={isLoading}
               loadingText="Calculando…"
