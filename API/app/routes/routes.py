@@ -1,5 +1,6 @@
 from flask import Blueprint, current_app, jsonify, request
 
+from app.search.cost import MAX_TRANSFER_PENALTY_MIN, transfer_penalty_km
 from app.services.route_service import find_route
 
 route_bp = Blueprint("route", __name__)
@@ -45,9 +46,18 @@ def calculate_route():
         if station not in metro.stations:
             return jsonify(error=f"Estación no registrada: '{station}'"), 400
         
-    route = find_route(metro, origin, destination)
+    # 7 Valida la penalización por transbordo (opcional, en minutos; 0 si no se indica).
+    penalty_min = data.get("transfer_penalty", 0)
+    if isinstance(penalty_min, bool) or not isinstance(penalty_min, (int, float)):
+        return jsonify(error="El parámetro 'transfer_penalty' debe ser un número"), 400
+    if not 0 <= penalty_min <= MAX_TRANSFER_PENALTY_MIN:
+        return jsonify(
+            error=f"El parámetro 'transfer_penalty' debe estar entre 0 y {MAX_TRANSFER_PENALTY_MIN} minutos"
+        ), 400
 
-    # 7 Valida la ruta obtenida: Se indica al usuario en caso de que no exista ruta disponible
+    route = find_route(metro, origin, destination, transfer_penalty_km(penalty_min))
+
+    # 8 Valida la ruta obtenida: Se indica al usuario en caso de que no exista ruta disponible
     if route is None:
         return jsonify(error="No existe una ruta disponible entre las estaciones indicadas"), 404
 
