@@ -1,12 +1,15 @@
 import heapq  # Cola de prioridad 
 import math  
 
+import pytest
+
 from app.search.a_star import a_star
+from app.search.cost import transfer_penalty_km
 from app.search.heuristic import heuristic
 
 
 # Implementación del algoritmo de Dijkstra 
-def dijkstra(metro, origin, destination):
+def dijkstra(metro, origin, destination, transfer_penalty_km=0.0):
     # Distancia mínima encontrada hasta cada nodo (estación, línea)
     distance = {}
     # Cola de prioridad 
@@ -31,6 +34,9 @@ def dijkstra(metro, origin, destination):
 
         # Se recorren los vecinos conectados 
         for neighbor, cost in metro.neighbors(node):
+            # Arista de transbordo: se suma la penalización, igual que en A*
+            if neighbor[0] == node[0]:
+                cost += transfer_penalty_km
             new_dist = current_dist + cost
             # Se actualiza la distancia si hay camino mas corto
             if new_dist < distance.get(neighbor, math.inf):
@@ -127,3 +133,28 @@ def test_heuristic_consistent(metro):
             for neighbor, cost in edges:
                 h_neighbor = heuristic(neighbor, destination, metro.coords)
                 assert h_actual <= cost + h_neighbor + 1e-6
+
+# Comprueba que A* sigue siendo óptimo con distintas penalizaciones por transbordo
+@pytest.mark.parametrize("minutes", [1, 5, 10, 30])
+def test_equals_with_penalty(metro, minutes):
+    penalty = transfer_penalty_km(minutes)
+
+    for origin, destination in pairs_station(metro):
+        res = a_star(metro, origin, destination, penalty)
+        cost_dijkstra = dijkstra(metro, origin, destination, penalty)
+
+        assert abs(res["cost"] - cost_dijkstra) < 1e-6, f"{origin} -> {destination} con {minutes} min"
+        # El coste es la distancia recorrida más la penalización de cada transbordo
+        assert abs(res["cost"] - (res["distance"] + res["transfers"] * penalty)) < 1e-6
+
+
+# Comprueba que la penalización hace que A* prefiera rutas con menos transbordos
+def test_penalty_changes_route(metro):
+    sin_penalizacion = a_star(metro, "parque-fundidora", "padre-mier")
+    con_penalizacion = a_star(metro, "parque-fundidora", "padre-mier", transfer_penalty_km(3))
+
+    # Sin penalización: ruta más corta por L3 y L2, con 2 transbordos
+    assert sin_penalizacion["transfers"] == 2
+    # Con 5 minutos por transbordo: ruta algo más larga por L1 y L2, con 1 transbordo
+    assert con_penalizacion["transfers"] == 1
+    assert con_penalizacion["distance"] > sin_penalizacion["distance"]
