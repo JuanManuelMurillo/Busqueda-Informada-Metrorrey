@@ -337,3 +337,44 @@ Tras añadir los tests en `API/tests/`, era necesario incluir pytest entre las d
 - Se instaló pytest con `pip install -r requirements.txt` en el entorno virtual existente y se comprobó que solo se añadía la nueva dependencia.
 - Se siguieron los comandos de la sección del README desde la carpeta `API`, con el resultado `31 passed`.
 - Se comprobó que la tabla de la sección coincide con los tests realmente incluidos en `API/tests/`.
+
+---
+
+### IA-09 - Estilo del componente deslizable de transbordos
+
+| Campo              | Valor                                  |
+|--------------------|----------------------------------------|
+| Fecha              | 2026-12-02                             |
+| Autor              | Juan Manuel Murillo López              |
+| Herramienta        | Claude Code                            |
+| Ficheros afectados | `TransferPenaltyInput.css`             |
+| Decisión           | Modificado                             |
+
+#### Motivo
+
+Se utilizó la IA para añadir reglas de estilos al componente TransferPenaltyInput y mejorarlo estéticamente.
+
+#### Prompts
+
+
+1. 
+   Generate a css for the slidable input in TransferPenaltyInput.jsx, use the global application tokens.
+   The input should look as a progress bar, filling with the user input.
+   Add labels at the bottom, with a thin line connecting with the progress bar.
+   The input must have labels from 0 to 30, each 5 steps.
+
+
+#### Salida obtenida
+
+Nuevas reglas de estilo en `TransferPenaltyInput.css`.
+
+
+#### Qué se aceptó y qué se descartó
+
+- **Aceptado:** las reglas de css.
+
+#### Revisión y validación
+
+- Se revisó manualmente la estética y funcionamiento del componente con las nuevas reglas de estilo, que cumple con la estética y responsividad esperada.
+
+---

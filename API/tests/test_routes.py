@@ -34,6 +34,7 @@ def test_ruta_valida(client):
         "santa-lucia"
     ]
     assert data["distance_km"] == pytest.approx(2.379, abs=1e-3)
+    assert data["transfers"] == 1
 
 
 # Se normalizan los nombres de las estaciones
@@ -181,3 +182,34 @@ def test_forbidden_method(client):
 def test_endpoint_null(client):
     response = client.get("/api/no-existe")
     error_check(response, 404)
+
+# Comprueba que la penalización por transbordo se aplica desde la API
+def test_transfer_penalty(client):
+    body = {"origin": "parque-fundidora", "destination": "padre-mier"}
+
+    sin = client.post(ROUTE_URL, json=body).get_json()
+    con = client.post(ROUTE_URL, json={**body, "transfer_penalty": 5}).get_json()
+
+    assert sin["transfers"] == 2
+    assert con["transfers"] == 1
+    # distance_km es la distancia real: no incluye la penalización
+    assert con["distance_km"] < con["cost"]
+
+
+# Comprueba que se rechazan penalizaciones no válidas
+@pytest.mark.parametrize(
+    "penalty",
+    [
+        pytest.param("5", id="texto"),
+        pytest.param(None, id="null"),
+        pytest.param(True, id="booleano"),
+        pytest.param(-1, id="negativa"),
+        pytest.param(31, id="mayor-que-el-maximo"),
+    ],
+)
+def test_invalid_transfer_penalty(client, penalty):
+    response = client.post(
+        ROUTE_URL,
+        json={"origin": "talleres", "destination": "regina", "transfer_penalty": penalty}
+    )
+    error_check(response, 400)

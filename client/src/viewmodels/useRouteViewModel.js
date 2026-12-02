@@ -9,11 +9,11 @@ export function useRouteViewModel() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const calculate = useCallback(async (origin, destination) => {
+  const calculate = useCallback(async (origin, destination, transferPenalty = 0) => {
     setIsLoading(true);
     setError(null);
     try {
-      setRoute(await calculateRoute(origin, destination));
+      setRoute(await calculateRoute(origin, destination, transferPenalty));
     } catch (err) {
       setRoute(null);
       setError(err.message);
@@ -35,6 +35,7 @@ export function useRouteViewModel() {
   return {
     routeStations,
     distanceKm: route?.distanceKm ?? null,
+    transfers: route?.transfers ?? null,
     isLoading,
     error,
     calculate,

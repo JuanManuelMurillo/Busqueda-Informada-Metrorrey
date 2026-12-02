@@ -26,6 +26,7 @@ Aplicación web que calcula y muestra el **trayecto óptimo entre dos estaciones
 | 3     | Rojo     | General Ignacio Zaragoza → Hospital Metropolitano  |
 
 Transbordos: **Cuauhtémoc** (L1 ↔ L2), **General Ignacio Zaragoza** (L2 ↔ L3) y **Félix U. Gómez** (L1 ↔ L3).
+Por defecto se busca la ruta de **menor distancia**. Opcionalmente se puede indicar una **penalización por transbordo** en minutos (de 0 a 30), que se convierte en kilómetros equivalentes con la velocidad media del metro (30 km/h) y hace que A* prefiera rutas con menos cambios de línea. La distancia que se muestra es siempre la real.
 
 El enunciado completo está en [docs/Enunciado.pdf](docs/Enunciado.pdf) y las fuentes de los datos en [docs/Referencias-datos.txt](docs/Referencias-datos.txt).
 
@@ -133,8 +134,8 @@ Los tests están en `API/tests/` y se ejecutan con **pytest**, que se instala ju
 
 | Archivo                   | Qué comprueba |
 |---------------------------|---------------|
-| `tests/test_algorithm.py` | A* obtiene el mismo coste que una búsqueda de Dijkstra en los 1406 pares origen–destino, cada ruta es válida tramo a tramo y la heurística h(n) es admisible y consistente. |
-| `tests/test_routes.py`    | El endpoint `/api/health`, rutas válidas y todos los errores de `/api/route`: cuerpo no JSON (415), parámetros inválidos, estaciones no registradas u origen igual a destino (400), ruta inexistente (404), método no permitido (405) y endpoint inexistente (404). |
+| `tests/test_algorithm.py` | A* obtiene el mismo coste que una búsqueda de Dijkstra en los 1406 pares origen–destino, sin penalización y con penalizaciones de 1, 3, 10 y 30 minutos; cada ruta es válida tramo a tramo; la penalización hace preferir rutas con menos transbordos; y la heurística h(n) es admisible y consistente. |
+| `tests/test_routes.py`    | El endpoint `/api/health`, rutas válidas, la penalización por transbordo y todos los errores de `/api/route`: cuerpo no JSON (415), parámetros inválidos, penalización no válida, estaciones no registradas u origen igual a destino (400), ruta inexistente (404), método no permitido (405) y endpoint inexistente (404). |
 | `tests/conftest.py`       | Fixtures compartidas: la aplicación, el cliente de pruebas y el grafo del metro. |
 
 Desde la carpeta raíz del proyecto:
@@ -153,7 +154,7 @@ cd API
 .venv\Scripts\python -m pytest -v
 ```
 
-La ejecución termina con `31 passed`. La opción `-v` muestra el resultado de cada test por separado; sin ella se muestra solo el resumen.
+La ejecución termina con `42 passed`. La opción `-v` muestra el resultado de cada test por separado; sin ella se muestra solo el resumen.
 
 ## API
 
@@ -163,6 +164,16 @@ La ejecución termina con `31 passed`. La opción `-v` muestra el resultado de c
 | POST   | `/api/route`  | `{"origin": "talleres", "destination": "regina"}`  | `{"stations": ["talleres", …, "regina"], "distance_km": 13.91}` |
 
 Los identificadores de estación son los de [API/app/data/metro.json](API/app/data/metro.json).
+
+Si la petición no es válida, la API responde en JSON con un campo `error`:
+
+| Código | Cuándo se produce |
+|--------|-------------------|
+| 400    | El cuerpo no es un objeto JSON; faltan `origin` o `destination`, no son texto o están vacíos; origen y destino son la misma estación; alguna estación no existe; `transfer_penalty` no es un número o está fuera de 0–30 |
+| 404    | No existe ruta entre las estaciones, o el endpoint no existe |
+| 405    | Método no permitido (por ejemplo, GET en `/api/route`) |
+| 415    | La petición no indica que envía JSON (cabecera `Content-Type`) |
+| 503    | El grafo del metro no está cargado (`/api/health`) |
 
 ## Configuración (opcional)
 

@@ -28,8 +28,23 @@ def path_to_stations(path):
             stations.append(station)
     return stations
 
+# Recorre el camino y separa los km recorridos en tren del número de transbordos
+def path_summary(metro, path):
+    distance = 0.0
+    transfers = 0
+
+    for node, next_node in zip(path, path[1:]):
+        # Misma estación y distinta línea: es un transbordo
+        if node[0] == next_node[0]:
+            transfers += 1
+        # Distinta estación: es un tramo de vía, se suma su longitud
+        else:
+            distance += dict(metro.neighbors(node))[next_node]
+
+    return distance, transfers
+
 # Busca la ruta óptima entre dos estaciones con A*
-def a_star(metro, origin, destination):
+def a_star(metro, origin, destination, transfer_penalty_km=0.0):
 
     # h(n) del nodo hasta el destino
     def h(node):
@@ -70,9 +85,12 @@ def a_star(metro, origin, destination):
         # Si se llegó a la estación destino, reconstruir el camino y mandarlo al front
         if node[0] == destination:
             path = reconstruct_path(node, parent)
+            distance, transfers = path_summary(metro, path)
             return {
                 "stations": path_to_stations(path),
-                "cost": g[node],
+                "cost": g[node],            # km recorridos + penalizaciones por transbordo
+                "distance": distance,       # km recorridos en tren
+                "transfers": transfers,
             }
 
         # Marcar el nodo como expandido
@@ -83,6 +101,10 @@ def a_star(metro, origin, destination):
             if neighbor in closed:
                 continue
 
+            # Arista de transbordo (misma estación, otra línea): se añade la penalización
+            if neighbor[0] == node[0]:
+                cost += transfer_penalty_km
+                
             # Costo de llegar al vecino pasando por el nodo actual
             new_g = g[node] + cost
 
